@@ -1,0 +1,181 @@
+cat > /home/workdir/artifacts/index.html << 'EOF'
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biologia Avançada - 1º Ano EM</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: linear-gradient(135deg, #0f4c5c, #1b7a8e);
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        h1 {
+            text-align: center;
+            color: white;
+            font-size: 2.6em;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 35px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+        .score { text-align: right; font-size: 1.6em; color: #0f4c5c; }
+        .question { font-size: 1.4em; margin: 30px 0; line-height: 1.4; }
+        .options { display: grid; gap: 14px; }
+        .option {
+            background: #f8f9fa;
+            border: 3px solid #b0d4e3;
+            border-radius: 12px;
+            padding: 18px;
+            font-size: 1.2em;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .option:hover { transform: translateX(10px); border-color: #0f4c5c; }
+        .option.correct { background: #d4edda; border-color: #28a745; }
+        .option.incorrect { background: #f8d7da; border-color: #dc3545; }
+        .feedback {
+            margin: 25px 0;
+            padding: 20px;
+            border-radius: 12px;
+            font-size: 1.1em;
+        }
+        button {
+            display: block;
+            margin: 25px auto;
+            padding: 16px 40px;
+            font-size: 1.3em;
+            background: #0f4c5c;
+            color: white;
+            border: none;
+            border-radius: 50px;
+        }
+        .progress {
+            height: 12px;
+            background: #ddd;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(to right, #0f4c5c, #1b9ca8);
+            width: 0%;
+            transition: width 0.5s;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧬 BIOLOGIA - 1º Ano Ensino Médio</h1>
+        <div class="score">Pontos: <span id="score">0</span>/12</div>
+        <div class="progress"><div class="progress-bar" id="progress"></div></div>
+
+        <div id="game-area">
+            <div class="question" id="question"></div>
+            <div class="options" id="options"></div>
+            <div class="feedback" id="feedback" style="display:none;"></div>
+            <button id="next-btn" style="display:none;">Próxima Questão →</button>
+        </div>
+
+        <div id="end-screen" style="display:none; text-align:center;">
+            <h2>🎯 Fim do Jogo!</h2>
+            <p id="final-score" style="font-size:2.2em;"></p>
+            <div id="stars" style="font-size:3.5em;"></div>
+            <button onclick="restartGame()">Jogar Novamente</button>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            { question: "Qual organela é conhecida como a 'usina de energia' da célula?", options: ["Ribossomo", "Mitocôndria", "Lisossomo", "Complexo de Golgi"], correct: 1, explanation: "As mitocôndrias realizam a respiração celular produzindo ATP." },
+            { question: "A principal diferença entre células procariotas e eucariotas é:", options: ["Tamanho", "Presença de núcleo definido", "Tipo de parede celular", "Forma"], correct: 1, explanation: "Células eucariotas possuem núcleo delimitado por membrana." },
+            { question: "Qual é a fase escura da fotossíntese?", options: ["Ciclo de Calvin", "Fotofosforilação", "Glicólise", "Ciclo de Krebs"], correct: 0, explanation: "O Ciclo de Calvin é responsável pela fixação do CO₂." },
+            { question: "O que controla a entrada e saída de substâncias na célula?", options: ["Núcleo", "Membrana plasmática", "Retículo endoplasmático", "Vacúolo"], correct: 1, explanation: "A membrana plasmática é seletivamente permeável." },
+            { question: "Durante qual fase da mitose os cromossomos se condensam?", options: ["Metáfase", "Anáfase", "Prófase", "Telófase"], correct: 2, explanation: "Na prófase ocorre condensação da cromatina." },
+            { question: "Qual biomolécula de reserva energética é encontrada em animais?", options: ["Amido", "Celulose", "Glicogênio", "Quitina"], correct: 2, explanation: "O glicogênio é armazenado principalmente no fígado e músculos." },
+            { question: "Qual organela sintetiza proteínas?", options: ["Mitocôndria", "Ribossomo", "Peroxissomo", "Lisossomo"], correct: 1, explanation: "Os ribossomos são o sítio de síntese proteica." },
+            { question: "Produto final da respiração aeróbica:", options: ["Ácido láctico", "Etanol", "CO₂ + H₂O + ATP", "Glicose"], correct: 2, explanation: "A respiração completa gera dióxido de carbono, água e energia." },
+            { question: "Qual reino é composto por organismos procariotos?", options: ["Protista", "Fungi", "Monera", "Plantae"], correct: 2, explanation: "O Reino Monera inclui bactérias e arqueas." },
+            { question: "O que caracteriza uma cadeia alimentar?", options: ["Transferência unidirecional de energia", "Ciclo biogeoquímico", "Relações mutualísticas", "Competição intraespecífica"], correct: 0, explanation: "A energia flui de forma unidirecional nos níveis tróficos." }
+        ];
+
+        let current = 0, score = 0, answered = false;
+
+        function load() {
+            answered = false;
+            document.getElementById('next-btn').style.display = 'none';
+            document.getElementById('feedback').style.display = 'none';
+            
+            const q = questions[current];
+            document.getElementById('question').innerHTML = `<strong>${current+1}.</strong> ${q.question}`;
+            
+            const opts = document.getElementById('options');
+            opts.innerHTML = '';
+            q.options.forEach((text, i) => {
+                const div = document.createElement('div');
+                div.className = 'option';
+                div.textContent = text;
+                div.onclick = () => answer(i);
+                opts.appendChild(div);
+            });
+            
+            document.getElementById('progress').style.width = ((current / questions.length) * 100) + '%';
+        }
+
+        function answer(idx) {
+            if (answered) return;
+            answered = true;
+            
+            const q = questions[current];
+            const opts = document.querySelectorAll('.option');
+            
+            opts.forEach((el, i) => {
+                if (i === q.correct) el.classList.add('correct');
+                if (i === idx && i !== q.correct) el.classList.add('incorrect');
+            });
+            
+            if (idx === q.correct) score++;
+            document.getElementById('score').textContent = score;
+            
+            const fb = document.getElementById('feedback');
+            fb.style.display = 'block';
+            fb.innerHTML = `<strong>${idx === q.correct ? '✅ Correto!' : '❌ Incorreto!'}</strong><br><br>${q.explanation}`;
+            fb.style.background = idx === q.correct ? '#d4edda' : '#f8d7da';
+            
+            document.getElementById('next-btn').style.display = 'block';
+        }
+
+        document.getElementById('next-btn').onclick = () => {
+            current++;
+            current < questions.length ? load() : end();
+        };
+
+        function end() {
+            document.getElementById('game-area').style.display = 'none';
+            const end = document.getElementById('end-screen');
+            end.style.display = 'block';
+            document.getElementById('final-score').innerHTML = `Pontuação final: <strong>${score}/${questions.length}</strong>`;
+            const perc = (score / questions.length) * 100;
+            document.getElementById('stars').textContent = perc >= 80 ? '⭐⭐⭐⭐⭐' : perc >= 60 ? '⭐⭐⭐⭐' : '⭐⭐⭐';
+        }
+
+        function restartGame() {
+            current = 0; score = 0;
+            document.getElementById('score').textContent = '0';
+            document.getElementById('game-area').style.display = 'block';
+            document.getElementById('end-screen').style.display = 'none';
+            load();
+        }
+
+        window.onload = load;
+    </script>
+</body>
+</html>
+EOF
